@@ -7,9 +7,8 @@ void carregarPrograma(CPU *cpu, Instrucao *programa, int tamanho){
     cpu->tamanhoPrograma = tamanho;
 }
 
-void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
-    cpu->opcode = 0;
-    cpu->pc = 0;
+// Função auxiliar interna para executar rotinas (Programa Principal ou Tratador)
+static void rodarCicloCPU(CPU *cpu, RAM *ram, MMU *mmu) {
     while(cpu->opcode != -1 && cpu->pc < cpu->tamanhoPrograma){
         Instrucao atual = cpu->programa[cpu->pc];
 
@@ -17,7 +16,7 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
         switch(cpu->opcode){
             case -1:
                 printf("\n[HALT]\n");
-                break;
+                return; // Encerra a execução desta rotina
 
             case 0: // SUM
                 cpu->registrador1 = buscarNasMemorias(mmu, atual.add1, false, 0, ram);
@@ -26,7 +25,7 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
                 buscarNasMemorias(mmu, atual.add3, true, cpu->registrador1, ram);
 
                 printf("\n[SUM]");
-                printf("\nRAM[%d] + RAM[%d] -> RAM[%d]\n",atual.add1,atual.add2,atual.add3);
+                printf("\nRAM[%d] + RAM[%d] -> RAM[%d]\n", atual.add1, atual.add2, atual.add3);
                 break;
 
             case 1: // SUB
@@ -36,14 +35,13 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
                 buscarNasMemorias(mmu, atual.add3, true, cpu->registrador1, ram);
 
                 printf("\n[SUB]");
-                printf("\nRAM[%d] - RAM[%d] -> RAM[%d]\n",atual.add1,atual.add2,atual.add3);
+                printf("\nRAM[%d] - RAM[%d] -> RAM[%d]\n", atual.add1, atual.add2, atual.add3);
                 break;
 
             case 2: // MOV REG -> RAM
                 if(atual.add1 == 1){
                     buscarNasMemorias(mmu, atual.add2, true, cpu->registrador1, ram);
-                }
-                else{
+                } else {
                     buscarNasMemorias(mmu, atual.add2, true, cpu->registrador2, ram);
                 }
                 printf("\n[MOV REG -> RAM]\n");
@@ -52,8 +50,7 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
             case 3: // MOV RAM -> REG
                 if(atual.add1 == 1){
                     cpu->registrador1 = buscarNasMemorias(mmu, atual.add2, false, 0, ram);
-                }
-                else{
+                } else {
                     cpu->registrador2 = buscarNasMemorias(mmu, atual.add2, false, 0, ram);
                 }
                 printf("\n[MOV RAM -> REG]\n");
@@ -62,34 +59,32 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
             case 4: // LOAD
                 if(atual.add1 == 1){
                     cpu->registrador1 = atual.add2;
-                }
-                else{
+                } else {
                     cpu->registrador2 = atual.add2;
                 }
                 printf("\n[LOAD]\n");
                 break;
 
-            case 5: // COPY
+            case 5: // COPY (Mantido o comportamento original de escrita no operando)
                 if(atual.add1 == 1){
                     cpu->programa[cpu->pc].add2 = cpu->registrador1;
-                }
-                else{
+                } else {
                     cpu->programa[cpu->pc].add2 = cpu->registrador2;
                 }
                 printf("\n[COPY]\n");
                 break;
+
             default:
-                printf("\nOpcode invalido.\n");
+                printf("\nOpcode invalido (%d).\n", cpu->opcode);
                 break;
         }
         
         cpu->pc++;
 
-        // Verifica se há uma interrupção a ser tratada (Exceto se a instrução foi um HALT)
-        if (cpu->opcode != -1) {
-            int probabilidade = rand() % 100; // Gera número de 0 a 99
+        // Verifica interrupção (Apenas se não for HALT e se houver tratador configurado)
+        if (cpu->opcode != -1 && cpu->programaTratador != NULL && cpu->tamanhoTratador > 0) {
+            int probabilidade = rand() % 100; 
             
-            // Define uma chance de interrupção (ex: 10% de chance)
             if (probabilidade < 10) { 
                 printf("\n>>> [INTERRUPÇÃO DETECTADA] <<<\n");
 
@@ -99,8 +94,7 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
                 Instrucao *programaAnterior = cpu->programa;
                 int tamanhoAnterior = cpu->tamanhoPrograma;
 
-                // 2. Carrega as instruções do Tratador de Interrupção (TI)
-                // Nota: cpu->programaTratador e cpu->tamanhoTratador devem estar declarados na struct CPU no seu cpu.h
+                // 2. Configura o contexto para o Tratador de Interrupção
                 cpu->programa = cpu->programaTratador;
                 cpu->tamanhoPrograma = cpu->tamanhoTratador;
                 cpu->pc = 0;
@@ -108,8 +102,8 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
 
                 printf("-> Executando o Tratador de Interrupcao...\n");
                 
-                // 3. Executa o Tratador de Interrupção recursivamente até o seu término
-                executarCPU(cpu, ram, mmu);
+                // 3. Executa o Tratador iterativamente (sem recursão pesada)
+                rodarCicloCPU(cpu, ram, mmu);
 
                 // 4. Restaura o contexto do programa original
                 cpu->programa = programaAnterior;
@@ -121,4 +115,10 @@ void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
             }
         }
     }
+}
+
+void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
+    cpu->opcode = 0;
+    cpu->pc = 0;
+    rodarCicloCPU(cpu, ram, mmu);
 }

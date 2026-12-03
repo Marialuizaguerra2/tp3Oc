@@ -55,9 +55,16 @@ static void copiarBloco(BlocoMemoria* origem, BlocoMemoria* destino) {
 static void levarParaCache(BlocoMemoria* cache, int tamanho, BlocoMemoria* blocoSubindo, BlocoMemoria* ram, int tamRamEmBlocos, unsigned long long relogio) {
     int idx = buscarNaCache(cache, tamanho, blocoSubindo->endBloco);
     if(idx != -1) {
+        // Se o bloco subindo estiver atualizado, garante que a cópia na cache também fique
+        if (blocoSubindo->atualizado) {
+            cache[idx].atualizado = true;
+            for(int i = 0; i < 4; i++) cache[idx].palavras[i] = blocoSubindo->palavras[i];
+        }
         cache[idx].contadorUso = relogio;
         return;
     }
+    
+    // Procura vaga vazia
     for(int i = 0; i < tamanho; i++) {
         if(cache[i].endBloco == -1) {
             copiarBloco(blocoSubindo, &cache[i]);
@@ -77,7 +84,6 @@ static void levarParaCache(BlocoMemoria* cache, int tamanho, BlocoMemoria* bloco
     
     // WRITE-BACK CACHE -> RAM
     if(cache[lruIdx].atualizado && cache[lruIdx].endBloco != -1) {
-        // CORRIGIDO: Agora utiliza tamRamEmBlocos passado dinamicamente
         int idxRam = buscarNaCache(ram, tamRamEmBlocos, cache[lruIdx].endBloco); 
         if(idxRam != -1) {
             copiarBloco(&cache[lruIdx], &ram[idxRam]);
@@ -197,6 +203,14 @@ int buscarNasMemorias(MMU* mmu, int enderecoGlobal, bool isEscrita, int valorEsc
     levarParaCache(mmu->c3, mmu->tamC3, blocoRAM, ram->blocos, ram->tamanhoEmBlocos, mmu->relogioLRU);
     levarParaCache(mmu->c2, mmu->tamC2, blocoRAM, ram->blocos, ram->tamanhoEmBlocos, mmu->relogioLRU);
     levarParaCache(mmu->c1, mmu->tamC1, blocoRAM, ram->blocos, ram->tamanhoEmBlocos, mmu->relogioLRU);
+    if(isEscrita) {
+        int idxC3 = buscarNaCache(mmu->c3, mmu->tamC3, endBloco);
+        int idxC2 = buscarNaCache(mmu->c2, mmu->tamC2, endBloco);
+        int idxC1 = buscarNaCache(mmu->c1, mmu->tamC1, endBloco);
+        if(idxC3 != -1) { mmu->c3[idxC3].palavras[offset] = valorEscrita; mmu->c3[idxC3].atualizado = true; }
+        if(idxC2 != -1) { mmu->c2[idxC2].palavras[offset] = valorEscrita; mmu->c2[idxC2].atualizado = true; }
+        if(idxC1 != -1) { mmu->c1[idxC1].palavras[offset] = valorEscrita; mmu->c1[idxC1].atualizado = true; }
+    }
     
     return blocoRAM->palavras[offset];
 }
