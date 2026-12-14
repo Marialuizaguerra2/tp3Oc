@@ -1,6 +1,7 @@
 #include "../include/cpu.h"
 #include <stdio.h>
 #include <stdlib.h> 
+#include <stdbool.h>
 
 void carregarPrograma(CPU *cpu, Instrucao *programa, int tamanho){
     cpu->programa = programa;
@@ -8,7 +9,7 @@ void carregarPrograma(CPU *cpu, Instrucao *programa, int tamanho){
 }
 
 // Função auxiliar interna para executar rotinas (Programa Principal ou Tratador)
-static void rodarCicloCPU(CPU *cpu, RAM *ram, MMU *mmu) {
+static void rodarCicloCPU(CPU *cpu, RAM *ram, MMU *mmu, bool permitirInterrupcao) {
     while(cpu->opcode != -1 && cpu->pc < cpu->tamanhoPrograma){
         Instrucao atual = cpu->programa[cpu->pc];
 
@@ -82,34 +83,43 @@ static void rodarCicloCPU(CPU *cpu, RAM *ram, MMU *mmu) {
         cpu->pc++;
 
         // Verifica interrupção (Apenas se não for HALT e se houver tratador configurado)
-        if (cpu->opcode != -1 && cpu->programaTratador != NULL && cpu->tamanhoTratador > 0) {
-            int probabilidade = rand() % 100; 
-            
-            if (probabilidade < 10) { 
-                printf("\n>>> [INTERRUPÇÃO DETECTADA] <<<\n");
+        // Verifica interrupção
+        if (permitirInterrupcao && cpu->opcode != -1 && cpu->programaTratador != NULL && cpu->tamanhoTratador > 0) {
+            int probabilidade = rand() % 100;
 
-                // 1. Salva o contexto do programa corrente
+            if(probabilidade < 10) {
+                printf("\n>>> [INTERRUPÇÃO DETECTADA] <<<\n");
+                // 1. Salva o contexto do programa principal
                 int pcAnterior = cpu->pc;
                 int opcodeAnterior = cpu->opcode;
+
+                int registrador1Anterior = cpu->registrador1;
+                int registrador2Anterior = cpu->registrador2;
+
                 Instrucao *programaAnterior = cpu->programa;
                 int tamanhoAnterior = cpu->tamanhoPrograma;
 
-                // 2. Configura o contexto para o Tratador de Interrupção
+                // 2. Configura o tratador
                 cpu->programa = cpu->programaTratador;
                 cpu->tamanhoPrograma = cpu->tamanhoTratador;
+
                 cpu->pc = 0;
                 cpu->opcode = 0;
 
                 printf("-> Executando o Tratador de Interrupcao...\n");
-                
-                // 3. Executa o Tratador iterativamente (sem recursão pesada)
-                rodarCicloCPU(cpu, ram, mmu);
 
-                // 4. Restaura o contexto do programa original
+                // 3. Executa sem permitir outra interrupção
+                rodarCicloCPU(cpu, ram, mmu, false);
+
+                // 4. Restaura todo o contexto
                 cpu->programa = programaAnterior;
                 cpu->tamanhoPrograma = tamanhoAnterior;
+
                 cpu->pc = pcAnterior;
                 cpu->opcode = opcodeAnterior;
+
+                cpu->registrador1 = registrador1Anterior;
+                cpu->registrador2 = registrador2Anterior;
 
                 printf(">>> [FIM DA INTERRUPÇÃO] - Retornando ao programa principal <<<\n\n");
             }
@@ -117,8 +127,8 @@ static void rodarCicloCPU(CPU *cpu, RAM *ram, MMU *mmu) {
     }
 }
 
-void executarCPU(CPU *cpu, RAM *ram, MMU *mmu){
+void executarCPU(CPU *cpu, RAM *ram, MMU *mmu) {
     cpu->opcode = 0;
     cpu->pc = 0;
-    rodarCicloCPU(cpu, ram, mmu);
+    rodarCicloCPU(cpu, ram, mmu, true);
 }

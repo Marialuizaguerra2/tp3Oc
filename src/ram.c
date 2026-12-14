@@ -1,6 +1,15 @@
 #include "../include/ram.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
+#ifdef _WIN32
+    #include <direct.h>
+    #define CRIAR_DIRETORIO(path) _mkdir(path)
+#else
+    #include <sys/stat.h>
+    #include <sys/types.h>
+    #define CRIAR_DIRETORIO(path) mkdir(path, 0777)
+#endif
 
 void criarRAMVazia(RAM *ram, int tamanho) {
     ram->tamanhoEmBlocos = tamanho / 4; 
@@ -39,18 +48,23 @@ void destruirRAM(RAM *ram) {
 void inicializarDisco(int tamanhoTotalHD) {
     int totalBlocosHD = tamanhoTotalHD / 4;
     char nomeArquivo[50];
-    
-    // Tenta criar os blocos simulados em disco
-    for(int i = 0; i < totalBlocosHD; i++) {
-        sprintf(nomeArquivo, "disco/bloco_%d.txt", i); 
-        FILE *arq = fopen(nomeArquivo, "w");
-        
-        if (arq != NULL) {
-            fprintf(arq, "0 0 0 0");
-            fclose(arq);
-        }
+    // Cria a pasta caso ainda não exista
+    if(CRIAR_DIRETORIO("disco") != 0 && errno != EEXIST) {
+        perror("Erro ao criar diretorio do disco");
+        return;
     }
-    printf("[DISCO] Memoria Externa inicializada com %d blocos.\n", totalBlocosHD);
+    // Inicializa os arquivos dos blocos
+    for(int i = 0; i < totalBlocosHD; i++) {
+        sprintf(nomeArquivo, "disco/bloco_%d.txt", i);
+        FILE *arq = fopen(nomeArquivo, "w");
+        if(arq == NULL) {
+            printf("[ERRO DISCO] Nao foi possivel criar %s.\n",nomeArquivo);
+            continue;
+        }
+        fprintf(arq, "0 0 0 0");
+        fclose(arq);
+    }
+    printf("[DISCO] Memoria Externa inicializada com %d blocos.\n",totalBlocosHD);
 }
 
 // Busca o arquivo do bloco correspondente e lê suas 4 palavras
