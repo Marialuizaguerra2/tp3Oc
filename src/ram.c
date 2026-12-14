@@ -44,7 +44,6 @@ void destruirRAM(RAM *ram) {
     }
     ram->tamanhoEmBlocos = 0;
 }
-
 void inicializarDisco(int tamanhoTotalHD) {
     int totalBlocosHD = tamanhoTotalHD / 4;
     char nomeArquivo[50];
