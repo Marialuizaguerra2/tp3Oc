@@ -17,8 +17,7 @@ static void limparBloco(BlocoMemoria *bloco) {
 }
 
 // Copia todas as informações de um bloco
-static void copiarBloco(BlocoMemoria *origem,
-                        BlocoMemoria *destino) {
+static void copiarBloco(BlocoMemoria *origem,BlocoMemoria *destino) {
     destino->endBloco = origem->endBloco;
     destino->atualizado = origem->atualizado;
     destino->contadorUso = origem->contadorUso;
@@ -29,9 +28,7 @@ static void copiarBloco(BlocoMemoria *origem,
 }
 
 // Procura um bloco em uma memória
-static int buscarNaCache(BlocoMemoria *cache,
-                         int tamanho,
-                         int endBloco) {
+static int buscarNaCache(BlocoMemoria *cache,int tamanho, int endBloco) {
     for(int i = 0; i < tamanho; i++) {
         if(cache[i].endBloco == endBloco)
             return i;
@@ -100,9 +97,7 @@ void liberarMMU(MMU* mmu) {
 }
 
 // Salva um bloco que saiu da C3 na RAM
-static void salvarNaRAM(MMU *mmu,
-                        RAM *ram,
-                        BlocoMemoria *bloco) {
+static void salvarNaRAM(MMU *mmu,RAM *ram,BlocoMemoria *bloco) {
     if(ram->tamanhoEmBlocos <= 0)
         return;
 
@@ -118,7 +113,7 @@ static void salvarNaRAM(MMU *mmu,
         return;
     }
 
-    // Procura uma posição vazia
+    // Procura uma posição vazia LRU
     for(int i = 0; i < ram->tamanhoEmBlocos; i++) {
         if(ram->blocos[i].endBloco == -1) {
             idx = i;
